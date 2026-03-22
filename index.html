@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0d1117">
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>OKZim Scanner</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-title-row">
+            <i data-lucide="scan" class="header-icon"></i>
+            <h1>OKZim Scanner</h1>
+        </div>
+        <button id="btn-show-history" class="icon-btn header-actions" aria-label="Logbook">
+            <i data-lucide="list"></i>
+        </button>
+    </header>
+
+    <main class="app-container">
+        <section id="screen-invoice" class="screen active">
+            <div id="catalog-banner" class="catalog-banner hidden" role="status"></div>
+
+            <div class="invoice-stack">
+                <div class="card">
+                    <p class="section-label">Invoice &amp; camera</p>
+                    <h2>Log New Items</h2>
+                    <p class="card-lead">Enter a reference number or ID for this batch. It applies to scans and manual lines below.</p>
+                    <div class="input-group">
+                        <label for="invoice-input">Invoice number</label>
+                        <input type="text" id="invoice-input" placeholder="e.g. INV-123456" autocomplete="off" />
+                    </div>
+                    <p id="catalog-status" class="catalog-status"></p>
+                    <button id="btn-start-scan" class="primary-btn mt-4" disabled>
+                        <i data-lucide="scan-line"></i> Open camera
+                    </button>
+                </div>
+
+                <div class="card">
+                    <p class="section-label">Manual entry</p>
+                    <h2>Bulk quantity</h2>
+                    <p class="card-lead">Enter barcode and quantity when you cannot scan each unit (e.g. full truck same SKU).</p>
+                    <div class="input-group">
+                        <label for="manual-barcode">Barcode</label>
+                        <input type="text" id="manual-barcode" class="input-mono" placeholder="Type or paste barcode" inputmode="numeric" autocomplete="off" />
+                    </div>
+                    <div class="input-group">
+                        <label for="manual-qty">Quantity</label>
+                        <input type="number" id="manual-qty" min="1" step="1" value="1" />
+                    </div>
+                    <div class="product-preview" id="manual-product-preview">
+                        <span class="product-preview-label">Product</span>
+                        <span id="manual-product-name" class="product-preview-name">—</span>
+                    </div>
+                    <button id="btn-manual-add" class="primary-btn mt-4" type="button" disabled>
+                        <i data-lucide="package-plus"></i> Add to log
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-scanner" class="screen">
+            <div class="card scanner-card">
+                <div class="scanner-header scanner-header-bar">
+                    <div>
+                        <span class="scanner-label">Current invoice</span><br>
+                        <strong id="display-current-invoice" class="scanner-invoice-value"></strong>
+                    </div>
+                    <button id="btn-cancel-scan" class="icon-btn" aria-label="End scanning">
+                        <i data-lucide="power"></i>
+                    </button>
+                </div>
+                <div id="reader-container" class="reader-wrap">
+                    <div id="reader"></div>
+                    <div id="scan-flash" class="scan-flash"></div>
+                    <div id="last-scanned-banner" class="last-scanned-banner">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="last-scanned-check"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
+                        Scanned: <span id="last-scanned-code"></span> (+1)
+                    </div>
+                </div>
+                <p class="status-text mt-4">Aim camera at barcode…</p>
+            </div>
+        </section>
+
+        <section id="screen-history" class="screen">
+            <div class="card history-card">
+                <div class="scanner-header">
+                    <h2>Logbook</h2>
+                    <button id="btn-close-history" class="icon-btn" aria-label="Close">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+                <div id="history-list" class="history-list">
+                </div>
+                <div class="history-actions">
+                    <button id="btn-export-csv" class="primary-btn history-export">
+                        <i data-lucide="download"></i> Export to Excel
+                    </button>
+                    <button id="btn-clear-history" class="secondary-btn danger-text history-clear">
+                        <i data-lucide="trash-2"></i> Clear
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
