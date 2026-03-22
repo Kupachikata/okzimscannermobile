@@ -173,10 +173,23 @@ buttons.showHistory.addEventListener('click', openLogbook);
 if (buttons.viewLogBottom) buttons.viewLogBottom.addEventListener('click', openLogbook);
 buttons.closeHistory.addEventListener('click', () => showScreen(state.html5QrCode && state.html5QrCode.isScanning ? 'scanner' : 'invoice'));
 buttons.clearHistory.addEventListener('click', () => {
-    if (confirm("Are you sure you want to delete ALL logged data from this phone?")) {
-        localStorage.removeItem('scannerHistory');
-        loadHistory();
+    const inv = state.invoiceNumber.trim();
+    if (!inv) {
+        alert('Enter an invoice number on the main screen first.');
+        return;
     }
+    const lines = getHistoryForCurrentInvoice().length;
+    if (lines === 0) {
+        alert('There is nothing to clear for this invoice.');
+        return;
+    }
+    if (!confirm(`Delete all ${lines} line(s) for invoice ${inv} on this device? Other invoices are not affected.`)) {
+        return;
+    }
+    let all = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
+    all = all.filter((item) => item.invoice !== inv);
+    localStorage.setItem('scannerHistory', JSON.stringify(all));
+    loadHistory();
 });
 buttons.exportCsv.addEventListener('click', exportToCSV);
 
@@ -445,13 +458,34 @@ function upsertLineItem(invoice, barcode, deltaQty, rawBarcode) {
     localStorage.setItem('scannerHistory', JSON.stringify(history));
 }
 
-// Logbook UI
+function getHistoryForCurrentInvoice() {
+    const all = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
+    const inv = state.invoiceNumber.trim();
+    if (!inv) return [];
+    return all.filter((item) => item.invoice === inv);
+}
+
+// Logbook UI — only lines for the invoice number in the main form
 function loadHistory() {
     const historyList = document.getElementById('history-list');
-    const history = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
+    const subtitle = document.getElementById('history-subtitle');
+    const inv = state.invoiceNumber.trim();
+
+    if (subtitle) {
+        subtitle.textContent = inv
+            ? `Invoice ${inv} — quantities for this batch only`
+            : 'Enter an invoice number on the main screen to see its log.';
+    }
+
+    if (!inv) {
+        historyList.innerHTML = '<p class="status-text history-empty">Enter an invoice number first, then scans and manual lines appear here for that invoice only.</p>';
+        return;
+    }
+
+    const history = getHistoryForCurrentInvoice();
 
     if (history.length === 0) {
-        historyList.innerHTML = '<p class="status-text history-empty">No scans recorded yet.</p>';
+        historyList.innerHTML = '<p class="status-text history-empty">No items logged for this invoice yet.</p>';
         return;
     }
 
@@ -459,7 +493,6 @@ function loadHistory() {
         <div class="history-item">
             <div class="history-item-header">
                 <span>${escapeHtml(item.timestamp)}</span>
-                <span class="history-inv">INV: <strong>${escapeHtml(item.invoice)}</strong></span>
             </div>
             ${item.name ? `<div class="history-item-title">${escapeHtml(item.name)}</div>` : ''}
             <div class="history-item-meta">
@@ -471,9 +504,15 @@ function loadHistory() {
 }
 
 function exportToCSV() {
-    const history = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
+    const inv = state.invoiceNumber.trim();
+    if (!inv) {
+        alert('Enter an invoice number on the main screen before exporting.');
+        return;
+    }
+
+    const history = getHistoryForCurrentInvoice();
     if (history.length === 0) {
-        alert("There is no data to export!");
+        alert('No data to export for this invoice.');
         return;
     }
 
@@ -490,7 +529,8 @@ function exportToCSV() {
     link.setAttribute("href", encodedUri);
 
     const dateStr = new Date().toISOString().split('T')[0];
-    link.setAttribute("download", `OKZim_Logbook_${dateStr}.csv`);
+    const safeInv = inv.replace(/[^\w\-]+/g, '_').slice(0, 48);
+    link.setAttribute("download", `OKZim_${safeInv}_${dateStr}.csv`);
 
     document.body.appendChild(link);
     link.click();

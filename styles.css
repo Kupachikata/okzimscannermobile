@@ -302,6 +302,23 @@ button:active {
     align-items: center;
 }
 .scanner-header h2 { margin-bottom: 0; }
+
+.history-header-block {
+    align-items: flex-start;
+}
+
+.history-header-block h2 {
+    margin-bottom: 0.25rem;
+}
+
+.history-subtitle {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--text-secondary);
+    line-height: 1.35;
+    margin: 0;
+    max-width: 16rem;
+}
 #reader-container {
     width: 100%;
     min-height: min(45vh, 320px);
