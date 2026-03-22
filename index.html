@@ -9,8 +9,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>OKZim Scanner</title>
+    <!-- CDN libs: load once online; browser cache often allows reuse offline. To bundle locally, add files and precache in sw.js. -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Pinned UMD build (defines Html5Qrcode + Html5QrcodeSupportedFormats on window). -->
     <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
@@ -18,7 +18,10 @@
     <header class="app-header">
         <div class="header-title-row">
             <i data-lucide="scan" class="header-icon"></i>
-            <h1>OKZim Scanner</h1>
+            <div class="header-titles">
+                <h1>OKZim Scanner</h1>
+                <p id="sync-status" class="sync-status" data-mode="" role="status"></p>
+            </div>
         </div>
         <button id="btn-show-history" class="icon-btn header-actions" aria-label="Logbook">
             <i data-lucide="list"></i>
@@ -124,6 +127,9 @@
         </button>
     </nav>
 
+    <script src="storage.js"></script>
+    <script src="sync-adapter.js"></script>
+    <script src="sync-manager.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

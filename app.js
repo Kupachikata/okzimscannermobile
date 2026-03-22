@@ -38,8 +38,8 @@ const buttons = {
     manualAdd: document.getElementById('btn-manual-add')
 };
 
-function openLogbook() {
-    loadHistory();
+async function openLogbook() {
+    await loadHistory();
     showScreen('history');
 }
 
@@ -77,11 +77,18 @@ function resolveProductName(canonicalBarcode, rawDecoded) {
     return '';
 }
 
+function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch((err) => {
+        console.warn('[Okzim] Service worker registration failed', err);
+    });
+}
+
 async function loadCatalog() {
     const banner = document.getElementById('catalog-banner');
     const statusEl = document.getElementById('catalog-status');
     try {
-        const r = await fetch('products.json', { cache: 'no-store' });
+        const r = await fetch('products.json', { cache: 'default' });
         if (!r.ok) throw new Error('not ok');
         const data = await r.json();
         state.catalog.products = data.products || {};
@@ -172,26 +179,25 @@ buttons.cancelScan.addEventListener('click', () => stopScanner());
 buttons.showHistory.addEventListener('click', openLogbook);
 if (buttons.viewLogBottom) buttons.viewLogBottom.addEventListener('click', openLogbook);
 buttons.closeHistory.addEventListener('click', () => showScreen(state.html5QrCode && state.html5QrCode.isScanning ? 'scanner' : 'invoice'));
-buttons.clearHistory.addEventListener('click', () => {
+buttons.clearHistory.addEventListener('click', async () => {
     const inv = state.invoiceNumber.trim();
     if (!inv) {
         alert('Enter an invoice number on the main screen first.');
         return;
     }
-    const lines = getHistoryForCurrentInvoice().length;
-    if (lines === 0) {
+    const current = await getHistoryForCurrentInvoice();
+    if (current.length === 0) {
         alert('There is nothing to clear for this invoice.');
         return;
     }
-    if (!confirm(`Delete all ${lines} line(s) for invoice ${inv} on this device? Other invoices are not affected.`)) {
+    if (!confirm(`Delete all ${current.length} line(s) for invoice ${inv} on this device? Other invoices are not affected.`)) {
         return;
     }
-    let all = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
-    all = all.filter((item) => item.invoice !== inv);
-    localStorage.setItem('scannerHistory', JSON.stringify(all));
-    loadHistory();
+    await OkzimStorage.deleteByInvoice(inv);
+    await loadHistory();
+    if (window.OkzimSyncManager) OkzimSyncManager.scheduleSync();
 });
-buttons.exportCsv.addEventListener('click', exportToCSV);
+buttons.exportCsv.addEventListener('click', () => exportToCSV());
 
 function showScreen(screenName) {
     Object.values(screens).forEach(s => s.classList.remove('active'));
@@ -429,44 +435,49 @@ function onScanSuccess(decodedText) {
         setTimeout(() => oscillator.stop(), 100);
     } catch (e) { }
 
-    upsertLineItem(state.invoiceNumber, canonical, 1, decodedText);
+    void upsertLineItem(state.invoiceNumber, canonical, 1, decodedText);
 }
 
-function upsertLineItem(invoice, barcode, deltaQty, rawBarcode) {
+async function upsertLineItem(invoice, barcode, deltaQty, rawBarcode) {
     const name = resolveProductName(barcode, rawBarcode != null ? rawBarcode : barcode) || '';
-    let history = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
-
-    const existingItem = history.find(item => item.barcode === barcode && item.invoice === invoice);
+    const lineKey = OkzimStorage.lineKeyFor(invoice, barcode);
+    const existingItem = await OkzimStorage.getLine(lineKey);
 
     if (existingItem) {
         existingItem.quantity += deltaQty;
         existingItem.timestamp = new Date().toLocaleString();
         if (name) existingItem.name = name;
-        history = history.filter(item => item !== existingItem);
-        history.unshift(existingItem);
+        existingItem.sortDate = new Date().toISOString();
+        existingItem.syncStatus = 'pending';
+        existingItem.updatedAt = Date.now();
+        await OkzimStorage.putLine(existingItem);
     } else {
-        history.unshift({
-            timestamp: new Date().toLocaleString(),
-            sortDate: new Date().toISOString(),
+        await OkzimStorage.putLine({
+            lineKey,
             invoice,
             barcode,
             name,
-            quantity: deltaQty
+            quantity: deltaQty,
+            timestamp: new Date().toLocaleString(),
+            sortDate: new Date().toISOString(),
+            syncStatus: 'pending',
+            updatedAt: Date.now()
         });
     }
-
-    localStorage.setItem('scannerHistory', JSON.stringify(history));
+    if (window.OkzimSyncManager) OkzimSyncManager.scheduleSync();
 }
 
-function getHistoryForCurrentInvoice() {
-    const all = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
+async function getHistoryForCurrentInvoice() {
+    const all = await OkzimStorage.getAllLines();
     const inv = state.invoiceNumber.trim();
     if (!inv) return [];
-    return all.filter((item) => item.invoice === inv);
+    return all
+        .filter((item) => item.invoice === inv)
+        .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
 }
 
 // Logbook UI — only lines for the invoice number in the main form
-function loadHistory() {
+async function loadHistory() {
     const historyList = document.getElementById('history-list');
     const subtitle = document.getElementById('history-subtitle');
     const inv = state.invoiceNumber.trim();
@@ -482,7 +493,7 @@ function loadHistory() {
         return;
     }
 
-    const history = getHistoryForCurrentInvoice();
+    const history = await getHistoryForCurrentInvoice();
 
     if (history.length === 0) {
         historyList.innerHTML = '<p class="status-text history-empty">No items logged for this invoice yet.</p>';
@@ -503,14 +514,14 @@ function loadHistory() {
     `).join('');
 }
 
-function exportToCSV() {
+async function exportToCSV() {
     const inv = state.invoiceNumber.trim();
     if (!inv) {
         alert('Enter an invoice number on the main screen before exporting.');
         return;
     }
 
-    const history = getHistoryForCurrentInvoice();
+    const history = await getHistoryForCurrentInvoice();
     if (history.length === 0) {
         alert('No data to export for this invoice.');
         return;
@@ -538,7 +549,19 @@ function exportToCSV() {
 }
 
 async function init() {
+    await OkzimStorage.migrateFromLocalStorage();
+    registerServiceWorker();
+    if (window.OkzimSyncManager) {
+        OkzimSyncManager.initSyncListeners();
+    }
     await loadCatalog();
+    if (window.OkzimSyncManager) {
+        OkzimSyncManager.updateStatusEl(
+            navigator.onLine ? 'Synced' : 'Offline — saved on device',
+            navigator.onLine ? 'synced' : 'offline'
+        );
+        await OkzimSyncManager.pushPendingSync();
+    }
     lucide.createIcons();
     inputs.invoice.dispatchEvent(new Event('input'));
     updateManualProductPreview();

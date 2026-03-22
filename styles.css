@@ -50,12 +50,45 @@ body {
 .app-header h1 {
     font-size: 1.25rem;
     font-weight: 600;
+    margin: 0;
 }
 
 .header-title-row {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    min-width: 0;
+}
+
+.header-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.sync-status {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin: 0;
+    line-height: 1.2;
+    max-width: 14rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sync-status[data-mode="syncing"] {
+    color: var(--accent-color);
+}
+
+.sync-status[data-mode="offline"] {
+    color: #d29922;
+}
+
+.sync-status[data-mode="synced"] {
+    color: var(--text-secondary);
 }
 
 .header-actions {
