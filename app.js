@@ -60,6 +60,17 @@ function lookupProduct(barcode) {
     return '';
 }
 
+/** Resolve catalog name using canonical barcode first, then raw scan text (scanner quirks). */
+function resolveProductName(canonicalBarcode, rawDecoded) {
+    let name = lookupProduct(canonicalBarcode);
+    if (name) return name;
+    if (rawDecoded != null && String(rawDecoded).trim() !== String(canonicalBarcode)) {
+        name = lookupProduct(String(rawDecoded).trim());
+        if (name) return name;
+    }
+    return '';
+}
+
 async function loadCatalog() {
     const banner = document.getElementById('catalog-banner');
     const statusEl = document.getElementById('catalog-status');
@@ -111,7 +122,8 @@ function updateManualProductPreview() {
         el.classList.remove('preview-unknown');
         return;
     }
-    const name = lookupProduct(raw);
+    const canonical = normalizeBarcode(raw);
+    const name = resolveProductName(canonical, raw);
     if (name) {
         el.textContent = name;
         el.classList.remove('preview-unknown');
@@ -145,7 +157,7 @@ buttons.manualAdd.addEventListener('click', () => {
     const qty = parseInt(inputs.manualQty.value, 10);
     if (!state.invoiceNumber || !raw || !Number.isFinite(qty) || qty < 1) return;
     const canonical = normalizeBarcode(raw);
-    upsertLineItem(state.invoiceNumber, canonical, qty);
+    upsertLineItem(state.invoiceNumber, canonical, qty, raw);
     inputs.manualQty.value = '1';
     updateManualFormState();
 });
@@ -196,10 +208,13 @@ async function stopScanner() {
     showScreen('invoice');
 }
 
+/** Only suppress duplicate camera frames for the same code (not intentional rescans). */
+const SCAN_SAME_CODE_DEBOUNCE_MS = 180;
+
 function onScanSuccess(decodedText) {
     const now = Date.now();
 
-    if (state.lastScannedBarcode === decodedText && (now - state.lastScannedTime) < 4000) {
+    if (state.lastScannedBarcode === decodedText && (now - state.lastScannedTime) < SCAN_SAME_CODE_DEBOUNCE_MS) {
         return;
     }
 
@@ -208,7 +223,16 @@ function onScanSuccess(decodedText) {
 
     const flash = document.getElementById('scan-flash');
     const banner = document.getElementById('last-scanned-banner');
-    document.getElementById('last-scanned-code').innerText = decodedText;
+    const codeEl = document.getElementById('last-scanned-code');
+    const nameEl = document.getElementById('last-scanned-name');
+    codeEl.innerText = decodedText;
+
+    const canonical = normalizeBarcode(decodedText);
+    const productName = resolveProductName(canonical, decodedText);
+    if (nameEl) {
+        nameEl.textContent = productName || '—';
+        nameEl.classList.toggle('last-scanned-name-unknown', !productName);
+    }
 
     flash.style.opacity = 1;
     banner.style.opacity = 1;
@@ -228,12 +252,11 @@ function onScanSuccess(decodedText) {
         setTimeout(() => oscillator.stop(), 100);
     } catch (e) { }
 
-    const canonical = normalizeBarcode(decodedText);
-    upsertLineItem(state.invoiceNumber, canonical, 1);
+    upsertLineItem(state.invoiceNumber, canonical, 1, decodedText);
 }
 
-function upsertLineItem(invoice, barcode, deltaQty) {
-    const name = lookupProduct(barcode) || '';
+function upsertLineItem(invoice, barcode, deltaQty, rawBarcode) {
+    const name = resolveProductName(barcode, rawBarcode != null ? rawBarcode : barcode) || '';
     let history = JSON.parse(localStorage.getItem('scannerHistory') || '[]');
 
     const existingItem = history.find(item => item.barcode === barcode && item.invoice === invoice);

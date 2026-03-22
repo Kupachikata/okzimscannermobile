@@ -341,21 +341,49 @@ button:active {
     left: 10px;
     right: 10px;
     background: rgba(0, 0, 0, 0.82);
-    padding: 10px;
+    padding: 10px 12px;
     border-radius: 8px;
     text-align: center;
     opacity: 0;
     transition: opacity 0.3s;
     color: #e6edf3;
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     pointer-events: none;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+}
+
+.last-scanned-lines {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+
+.last-scanned-plus {
+    font-weight: 700;
+    color: var(--accent-color);
+}
+
+.last-scanned-name {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #e6edf3;
+}
+
+.last-scanned-name.last-scanned-name-unknown {
+    color: var(--text-secondary);
+    font-style: italic;
 }
 
 .last-scanned-check {
     color: var(--accent-color);
-    vertical-align: middle;
-    margin-right: 5px;
+    flex-shrink: 0;
+    margin-top: 2px;
 }
 
 .status-text { text-align: center; font-style: italic; color: var(--text-secondary); }

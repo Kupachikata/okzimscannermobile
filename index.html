@@ -81,7 +81,10 @@
                     <div id="scan-flash" class="scan-flash"></div>
                     <div id="last-scanned-banner" class="last-scanned-banner">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="last-scanned-check"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
-                        Scanned: <span id="last-scanned-code"></span> (+1)
+                        <div class="last-scanned-lines">
+                            <div>Scanned: <span id="last-scanned-code" class="mono"></span> <span class="last-scanned-plus">(+1)</span></div>
+                            <div id="last-scanned-name" class="last-scanned-name" aria-live="polite"></div>
+                        </div>
                     </div>
                 </div>
                 <p class="status-text mt-4">Aim camera at barcode…</p>
