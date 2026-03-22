@@ -178,33 +178,146 @@ function showScreen(screenName) {
     screens[screenName].classList.add('active');
 }
 
-// Scanner Logic
-async function startScanner() {
-    showScreen('scanner');
-    if (!state.html5QrCode) {
-        state.html5QrCode = new Html5Qrcode("reader");
+// Scanner Logic — retail barcodes (EAN-13, UPC, CODE-128, …) need explicit formats + visible layout
+function getFormatsToSupport() {
+    if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+        const F = Html5QrcodeSupportedFormats;
+        return [
+            F.QR_CODE,
+            F.EAN_13,
+            F.EAN_8,
+            F.CODE_128,
+            F.CODE_39,
+            F.CODE_93,
+            F.UPC_A,
+            F.UPC_E,
+            F.CODABAR,
+            F.ITF
+        ];
     }
-    const config = { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 };
+    return [0, 9, 10, 5, 3, 4, 14, 15, 2, 8];
+}
+
+function waitForScannerLayout() {
+    return new Promise((resolve) => {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                setTimeout(resolve, 60);
+            });
+        });
+    });
+}
+
+async function safeStopScanner() {
+    if (!state.html5QrCode) return;
+    try {
+        if (state.html5QrCode.isScanning) {
+            await state.html5QrCode.stop();
+        }
+    } catch (e) { /* not running */ }
+}
+
+async function destroyScannerInstance() {
+    await safeStopScanner();
+    if (state.html5QrCode) {
+        try {
+            state.html5QrCode.clear();
+        } catch (e) { /* ignore */ }
+        state.html5QrCode = null;
+    }
+    const el = document.getElementById('reader');
+    if (el) el.innerHTML = '';
+}
+
+async function tryStartCamera(html5QrCode, scanConfig) {
+    const onError = () => {};
 
     try {
-        if (!state.html5QrCode.isScanning) {
-            await state.html5QrCode.start(
-                { facingMode: "environment" },
-                config,
-                onScanSuccess,
-                () => {}
-            );
-        }
+        await html5QrCode.start(
+            { facingMode: 'environment' },
+            scanConfig,
+            onScanSuccess,
+            onError
+        );
+        return;
+    } catch (e1) {
+        console.warn('Scanner: back camera failed', e1);
+        await safeStopScanner();
+        try {
+            html5QrCode.clear();
+        } catch (e) { /* ignore */ }
+    }
+
+    try {
+        await html5QrCode.start(
+            { facingMode: 'user' },
+            scanConfig,
+            onScanSuccess,
+            onError
+        );
+        return;
+    } catch (e2) {
+        console.warn('Scanner: front camera failed', e2);
+        await safeStopScanner();
+        try {
+            html5QrCode.clear();
+        } catch (e) { /* ignore */ }
+    }
+
+    let devices = [];
+    try {
+        devices = await Html5Qrcode.getCameras();
+    } catch (e3) {
+        console.warn('Scanner: getCameras failed', e3);
+    }
+
+    if (devices && devices.length > 0) {
+        const preferred = devices.find((d) => /back|rear|environment|wide/i.test(d.label || ''))
+            || devices[devices.length - 1];
+        await html5QrCode.start(
+            { deviceId: { exact: preferred.id } },
+            scanConfig,
+            onScanSuccess,
+            onError
+        );
+        return;
+    }
+
+    throw new Error('No camera available');
+}
+
+async function startScanner() {
+    showScreen('scanner');
+    await waitForScannerLayout();
+
+    await destroyScannerInstance();
+
+    const formats = getFormatsToSupport();
+    const scannerOpts = { formatsToSupport: formats, verbose: false };
+    state.html5QrCode = new Html5Qrcode('reader', scannerOpts);
+
+    const scanConfig = {
+        fps: 15,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const edge = Math.min(viewfinderWidth, viewfinderHeight);
+            const size = Math.min(320, Math.floor(edge * 0.9));
+            return { width: size, height: size };
+        },
+        aspectRatio: 1.7777778
+    };
+
+    try {
+        await tryStartCamera(state.html5QrCode, scanConfig);
     } catch (err) {
-        alert("Camera access denied or unavailable.");
+        console.error('Scanner start failed', err);
+        await destroyScannerInstance();
+        alert('Camera could not start. Use HTTPS, allow camera access, and good lighting. If it persists, try another browser.');
         showScreen('invoice');
     }
 }
 
 async function stopScanner() {
-    if (state.html5QrCode && state.html5QrCode.isScanning) {
-        await state.html5QrCode.stop();
-    }
+    await destroyScannerInstance();
     showScreen('invoice');
 }
 

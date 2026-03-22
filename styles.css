@@ -298,6 +298,7 @@ button:active {
 .scanner-header h2 { margin-bottom: 0; }
 #reader-container {
     width: 100%;
+    min-height: min(45vh, 320px);
     background: #1a1a1a;
     border-radius: 12px;
     overflow: hidden;
@@ -307,6 +308,7 @@ button:active {
 
 #reader {
     width: 100%;
+    min-height: min(40vh, 280px);
 }
 
 .scanner-header-bar {
