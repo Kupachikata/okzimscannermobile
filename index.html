@@ -31,16 +31,15 @@
 
             <div class="invoice-stack">
                 <div class="card">
-                    <p class="section-label">Invoice &amp; camera</p>
                     <h2>Log New Items</h2>
-                    <p class="card-lead">Enter a reference number or ID for this batch. It applies to scans and manual lines below.</p>
+                    <p class="card-lead">Enter your <strong>invoice number</strong> below. Then tap <strong>Scan products</strong> and point at each barcode. You can add bulk lines in the next card if needed.</p>
                     <div class="input-group">
                         <label for="invoice-input">Invoice number</label>
                         <input type="text" id="invoice-input" placeholder="e.g. INV-123456" autocomplete="off" />
                     </div>
                     <p id="catalog-status" class="catalog-status"></p>
                     <button id="btn-start-scan" class="primary-btn mt-4" disabled>
-                        <i data-lucide="scan-line"></i> Open camera
+                        <i data-lucide="scan-line"></i> Scan products
                     </button>
                 </div>
 
@@ -71,7 +70,7 @@
             <div class="card scanner-card">
                 <div class="scanner-header scanner-header-bar">
                     <div>
-                        <span class="scanner-label">Current invoice</span><br>
+                        <span class="scanner-label">Reference</span><br>
                         <strong id="display-current-invoice" class="scanner-invoice-value"></strong>
                     </div>
                     <button id="btn-cancel-scan" class="icon-btn" aria-label="End scanning">

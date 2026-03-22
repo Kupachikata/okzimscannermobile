@@ -138,6 +138,11 @@ body {
     line-height: 1.45 !important;
 }
 
+.card-lead strong {
+    color: var(--accent-color);
+    font-weight: 600;
+}
+
 .catalog-status {
     font-size: 0.8rem;
     color: var(--text-secondary);

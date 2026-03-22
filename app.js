@@ -241,7 +241,7 @@ async function destroyScannerInstance() {
 }
 
 /**
- * Request camera in the same user gesture as "Open camera" (before long awaits).
+ * Request camera in the same user gesture as "Scan products" (before long awaits).
  * Html5-qrcode will open a second stream; permission is already granted.
  */
 async function requestCameraPermissionEarly() {
