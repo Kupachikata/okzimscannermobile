@@ -31,11 +31,17 @@ const buttons = {
     startScan: document.getElementById('btn-start-scan'),
     cancelScan: document.getElementById('btn-cancel-scan'),
     showHistory: document.getElementById('btn-show-history'),
+    viewLogBottom: document.getElementById('btn-view-log-bottom'),
     closeHistory: document.getElementById('btn-close-history'),
     clearHistory: document.getElementById('btn-clear-history'),
     exportCsv: document.getElementById('btn-export-csv'),
     manualAdd: document.getElementById('btn-manual-add')
 };
+
+function openLogbook() {
+    loadHistory();
+    showScreen('history');
+}
 
 function normalizeBarcode(barcode) {
     const b = String(barcode).trim();
@@ -163,7 +169,8 @@ buttons.manualAdd.addEventListener('click', () => {
 });
 
 buttons.cancelScan.addEventListener('click', () => stopScanner());
-buttons.showHistory.addEventListener('click', () => { loadHistory(); showScreen('history'); });
+buttons.showHistory.addEventListener('click', openLogbook);
+if (buttons.viewLogBottom) buttons.viewLogBottom.addEventListener('click', openLogbook);
 buttons.closeHistory.addEventListener('click', () => showScreen(state.html5QrCode && state.html5QrCode.isScanning ? 'scanner' : 'invoice'));
 buttons.clearHistory.addEventListener('click', () => {
     if (confirm("Are you sure you want to delete ALL logged data from this phone?")) {
@@ -176,9 +183,13 @@ buttons.exportCsv.addEventListener('click', exportToCSV);
 function showScreen(screenName) {
     Object.values(screens).forEach(s => s.classList.remove('active'));
     screens[screenName].classList.add('active');
+    const bottomNav = document.getElementById('bottom-nav');
+    if (bottomNav) {
+        bottomNav.hidden = screenName === 'history';
+    }
 }
 
-// Scanner Logic — retail barcodes (EAN-13, UPC, CODE-128, …) need explicit formats + visible layout
+// Scanner Logic — retail barcodes need explicit formats; camera permission must run early in the click
 function getFormatsToSupport() {
     if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
         const F = Html5QrcodeSupportedFormats;
@@ -202,7 +213,7 @@ function waitForScannerLayout() {
     return new Promise((resolve) => {
         requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-                setTimeout(resolve, 60);
+                setTimeout(resolve, 50);
             });
         });
     });
@@ -229,39 +240,49 @@ async function destroyScannerInstance() {
     if (el) el.innerHTML = '';
 }
 
+/**
+ * Request camera in the same user gesture as "Open camera" (before long awaits).
+ * Html5-qrcode will open a second stream; permission is already granted.
+ */
+async function requestCameraPermissionEarly() {
+    if (!window.isSecureContext) {
+        throw new Error('HTTPS required');
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        throw new Error('Camera not supported');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+    });
+    stream.getTracks().forEach((t) => t.stop());
+}
+
 async function tryStartCamera(html5QrCode, scanConfig) {
     const onError = () => {};
 
-    try {
-        await html5QrCode.start(
-            { facingMode: 'environment' },
-            scanConfig,
-            onScanSuccess,
-            onError
-        );
-        return;
-    } catch (e1) {
-        console.warn('Scanner: back camera failed', e1);
-        await safeStopScanner();
+    async function resetIfNeeded() {
+        try {
+            if (html5QrCode.isScanning) await html5QrCode.stop();
+        } catch (e) { /* ignore */ }
         try {
             html5QrCode.clear();
         } catch (e) { /* ignore */ }
     }
 
-    try {
-        await html5QrCode.start(
-            { facingMode: 'user' },
-            scanConfig,
-            onScanSuccess,
-            onError
-        );
-        return;
-    } catch (e2) {
-        console.warn('Scanner: front camera failed', e2);
-        await safeStopScanner();
+    const cameraConfigs = [
+        { facingMode: 'environment' },
+        { facingMode: 'user' }
+    ];
+
+    for (const cam of cameraConfigs) {
         try {
-            html5QrCode.clear();
-        } catch (e) { /* ignore */ }
+            await html5QrCode.start(cam, scanConfig, onScanSuccess, onError);
+            return;
+        } catch (e) {
+            console.warn('Scanner: camera attempt failed', cam, e);
+            await resetIfNeeded();
+        }
     }
 
     let devices = [];
@@ -270,6 +291,8 @@ async function tryStartCamera(html5QrCode, scanConfig) {
     } catch (e3) {
         console.warn('Scanner: getCameras failed', e3);
     }
+
+    await resetIfNeeded();
 
     if (devices && devices.length > 0) {
         const preferred = devices.find((d) => /back|rear|environment|wide/i.test(d.label || ''))
@@ -287,14 +310,30 @@ async function tryStartCamera(html5QrCode, scanConfig) {
 }
 
 async function startScanner() {
-    showScreen('scanner');
-    await waitForScannerLayout();
+    if (typeof Html5Qrcode === 'undefined') {
+        alert('Scanner library failed to load. Check your connection and refresh the page.');
+        return;
+    }
 
+    showScreen('scanner');
+
+    try {
+        await requestCameraPermissionEarly();
+    } catch (permErr) {
+        console.warn('Camera permission', permErr);
+        const msg = permErr && permErr.name === 'NotAllowedError'
+            ? 'Camera permission was blocked. Enable it in your browser settings for this site and try again.'
+            : 'Camera is not available. Use HTTPS (or localhost), allow camera access, and try again.';
+        alert(msg);
+        showScreen('invoice');
+        return;
+    }
+
+    await waitForScannerLayout();
     await destroyScannerInstance();
 
     const formats = getFormatsToSupport();
-    const scannerOpts = { formatsToSupport: formats, verbose: false };
-    state.html5QrCode = new Html5Qrcode('reader', scannerOpts);
+    state.html5QrCode = new Html5Qrcode('reader', { formatsToSupport: formats });
 
     const scanConfig = {
         fps: 15,
@@ -303,7 +342,7 @@ async function startScanner() {
             const size = Math.min(320, Math.floor(edge * 0.9));
             return { width: size, height: size };
         },
-        aspectRatio: 1.7777778
+        aspectRatio: 1.333333334
     };
 
     try {
@@ -311,7 +350,7 @@ async function startScanner() {
     } catch (err) {
         console.error('Scanner start failed', err);
         await destroyScannerInstance();
-        alert('Camera could not start. Use HTTPS, allow camera access, and good lighting. If it persists, try another browser.');
+        alert('Could not start the barcode scanner. Try a different browser or check that no other app is using the camera.');
         showScreen('invoice');
     }
 }
@@ -321,13 +360,25 @@ async function stopScanner() {
     showScreen('invoice');
 }
 
-/** Only suppress duplicate camera frames for the same code (not intentional rescans). */
-const SCAN_SAME_CODE_DEBOUNCE_MS = 180;
+/**
+ * Minimum time between counting the same barcode again (same SKU = one unit per pause).
+ * Stops the camera from adding several counts in one sweep; user must pause before another unit.
+ */
+const SCAN_SAME_CODE_DEBOUNCE_MS = 1600;
 
 function onScanSuccess(decodedText) {
     const now = Date.now();
 
     if (state.lastScannedBarcode === decodedText && (now - state.lastScannedTime) < SCAN_SAME_CODE_DEBOUNCE_MS) {
+        const flash = document.getElementById('scan-flash');
+        if (flash) {
+            flash.style.background = 'rgba(218, 54, 51, 0.45)';
+            flash.style.opacity = '1';
+            setTimeout(() => {
+                flash.style.opacity = '0';
+                flash.style.background = 'rgba(35, 134, 54, 0.5)';
+            }, 140);
+        }
         return;
     }
 

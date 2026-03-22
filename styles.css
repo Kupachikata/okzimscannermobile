@@ -68,6 +68,7 @@ body {
 .app-container {
     flex: 1;
     padding: 1rem;
+    padding-bottom: calc(1rem + 4.25rem + env(safe-area-inset-bottom, 0px));
     position: relative;
     overflow-x: hidden;
 }
@@ -388,7 +389,13 @@ button:active {
     margin-top: 2px;
 }
 
-.status-text { text-align: center; font-style: italic; color: var(--text-secondary); }
+.status-text { text-align: center; font-style: italic; color: var(--text-secondary); line-height: 1.45; padding: 0 0.25rem; }
+
+.scanner-hint-strong {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--text-primary);
+}
 
 /* Loader */
 .loader {
@@ -522,4 +529,57 @@ button:active {
 }
 .modal-overlay.hidden .modal-card {
     transform: translateY(20px);
+}
+
+/* Fixed bottom: View log */
+.bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    padding: 0.65rem 1rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(22, 27, 34, 0.92);
+    backdrop-filter: var(--glass-blur);
+    border-top: 1px solid var(--border-color);
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.35);
+}
+
+.bottom-nav[hidden] {
+    display: none !important;
+}
+
+.bottom-nav-btn {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.9rem 1rem;
+    border-radius: 12px;
+    border: 1px solid rgba(35, 134, 54, 0.45);
+    background: linear-gradient(180deg, rgba(35, 134, 54, 0.25) 0%, rgba(35, 134, 54, 0.12) 100%);
+    color: var(--text-primary);
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+}
+
+.bottom-nav-btn:hover {
+    background: linear-gradient(180deg, rgba(46, 160, 67, 0.35) 0%, rgba(35, 134, 54, 0.2) 100%);
+}
+
+.bottom-nav-btn:active {
+    transform: scale(0.99);
+}
+
+.bottom-nav-btn i,
+.bottom-nav-btn svg {
+    width: 22px;
+    height: 22px;
+    color: var(--accent-color);
+    flex-shrink: 0;
 }

@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Permissions-Policy" content="camera=(self)">
     <meta name="theme-color" content="#0d1117">
     <link rel="manifest" href="manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>OKZim Scanner</title>
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Pinned version; @latest can break scanning. Barcodes need explicit format support in code. -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Pinned UMD build (defines Html5Qrcode + Html5QrcodeSupportedFormats on window). -->
+    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -88,7 +89,7 @@
                         </div>
                     </div>
                 </div>
-                <p class="status-text mt-4">Aim camera at barcode…</p>
+                <p class="status-text mt-4">Aim at the barcode. <strong class="scanner-hint-strong">Same item:</strong> wait ~1–2 seconds between scans so each scan adds one unit.</p>
             </div>
         </section>
 
@@ -113,6 +114,13 @@
             </div>
         </section>
     </main>
+
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Quick actions">
+        <button type="button" id="btn-view-log-bottom" class="bottom-nav-btn">
+            <i data-lucide="clipboard-list"></i>
+            View log
+        </button>
+    </nav>
 
     <script src="app.js"></script>
 </body>
